@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <title>种植临床工作记录</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;}
+    body{background:#f5f7fa;color:#222;padding:12px;padding-bottom:80px;}
+    .tip-bar{background:#fff3cd;border:1px solid #ffda9c;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:14px;line-height:1.6;}
+    .container{max-width:720px;margin:0 auto;}
+    .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px #00000012;}
+    h3{margin-bottom:10px;font-size:16px;}
+    .form-row{margin-bottom:10px;}
+    label{display:block;font-size:14px;margin-bottom:4px;color:#444;}
+    input,textarea{width:100%;border:1px solid #d8dee6;border-radius:8px;padding:10px;font-size:15px;background:#fff;}
+    textarea{min-height:70px;resize:vertical;}
+    .btn-group{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;}
+    .btn{padding:8px 12px;border-radius:8px;border:1px solid #cbd5e0;background:#f7f9fc;font-size:14px;cursor:pointer;}
+    .btn.active{background:#2b7bba;color:#fff;border-color:#2b7bba;}
+    .btn-action{background:#2b7bba;color:#fff;border:none;}
+    .btn-danger{background:#e53e3e;color:#fff;border:none;}
+    /*牙位棋盘 FDI*/
+    .dental-wrap{margin:12px 0;}
+    .quad{margin:6px 0;}
+    .quad-title{font-size:13px;color:#666;margin:4px 0 2px;}
+    .teeth-row{display:flex;gap:4px;flex-wrap:wrap;}
+    .tooth{width:38px;height:38px;border:1px solid #a0aec0;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;background:#fff;user-select:none;}
+    .tooth.selected{background:#fed7d7;color:#c53030;font-weight:bold;}
+    .tooth.selected::after{content:"×";position:absolute;font-size:20px;pointer-events:none;}
+    .tooth-box{position:relative;}
+    .stat-item{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;border-bottom:1px solid #eee;}
+    .record-item{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:10px 0;font-size:14px;}
+    .record-tag{display:inline-block;background:#edf2f7;padding:2px 6px;border-radius:4px;margin:2px;font-size:12px;}
+    .record-del{margin-top:8px;color:#e53e3e;font-size:13px;cursor:pointer;}
+    .hidden{display:none;}
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="tip-bar">
+    <div>🔔 操作提醒（仅提示，无需在此填写）</div>
+    <div>• 种植一期：耗材划扣</div>
+    <div>• 种植二期：开具处方</div>
+    <div>• 种植三期：耗材划扣</div>
+  </div>
+
+  <div class="card">
+    <h3>📝 新增病例</h3>
+    <div class="form-row">
+      <label>操作日期</label>
+      <input type="date" id="inpDate">
+    </div>
+    <div class="form-row">
+      <label>患者姓名</label>
+      <input type="text" id="inpName" placeholder="输入患者姓名">
+    </div>
+    <div class="form-row">
+      <label>植体型号（品牌/系列/直径/长度）</label>
+      <input type="text" id="inpImplant" placeholder="例如：XX 4.2×10mm">
+    </div>
+
+    <div class="form-row">
+      <label>操作分期（可多选）</label>
+      <div class="btn-group">
+        <button class="btn phase-btn" data-val="一期">一期</button>
+        <button class="btn phase-btn" data-val="二期">二期</button>
+        <button class="btn phase-btn" data-val="三期">三期</button>
+        <button class="btn phase-btn" data-val="戴牙">戴牙</button>
+      </div>
+    </div>
+
+    <div class="form-row dental-wrap">
+      <label>牙位（点击选择/取消，FDI编码）</label>
+      <div class="quad">
+        <div class="quad-title">右上象限 18‑11</div>
+        <div class="teeth-row" id="q1"></div>
+      </div>
+      <div class="quad">
+        <div class="quad-title">左上象限 21‑28</div>
+        <div class="teeth-row" id="q2"></div>
+      </div>
+      <div class="quad">
+        <div class="quad-title">右下象限 48‑41</div>
+        <div class="teeth-row" id="q4"></div>
+      </div>
+      <div class="quad">
+        <div class="quad-title">左下象限 31‑38</div>
+        <div class="teeth-row" id="q3"></div>
+      </div>
+      <div style="margin-top:6px;font-size:13px;color:#666">已选：<span id="selTeethText">无</span></div>
+    </div>
+
+    <div class="form-row">
+      <label>自我心得</label>
+      <textarea id="inpExperience" placeholder="本次操作做得好的技术细节"></textarea>
+    </div>
+    <div class="form-row">
+      <label>需要改进</label>
+      <textarea id="inpImprove" placeholder="遇到问题、下次改进方案"></textarea>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn btn-action" id="btnSave">保存本病例</button>
+      <button class="btn" id="btnClearForm">清空表单</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📊 统计汇总</h3>
+    <div class="stat-item"><span>累计患者人数</span><span id="statPatient">0</span></div>
+    <div class="stat-item"><span>累计操作牙位总颗数</span><span id="statTooth">0</span></div>
+    <div class="stat-item"><span>一期</span><span id="statPhase1">0</span></div>
+    <div class="stat-item"><span>二期</span><span id="statPhase2">0</span></div>
+    <div class="stat-item"><span>三期</span><span id="statPhase3">0</span></div>
+    <div class="stat-item"><span>戴牙</span><span id="statPhaseDai">0</span></div>
+  </div>
+
+  <div class="card">
+    <h3>💾 数据备份与导入</h3>
+    <div class="btn-group">
+      <button class="btn" id="btnExportCsv">导出CSV（Numbers/Excel打开）</button>
+      <button class="btn" id="btnExportJson">导出JSON完整备份</button>
+      <button class="btn" id="btnImportJson">导入JSON恢复</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json" class="hidden">
+  </div>
+
+  <div class="card">
+    <h3>📋 全部病例列表</h3>
+    <div id="recordList"></div>
+  </div>
+</div>
+
+<script>
+// 牙位定义 FDI
+const quadData = {
+  q1:[18,17,16,15,14,13,12,11],
+  q2:[21,22,23,24,25,26,27,28],
+  q4:[48,47,46,45,44,43,42,41],
+  q3:[31,32,33,34,35,36,37,38]
+};
+
+// 状态
+let selectedPhases = new Set();
+let selectedTeeth = new Set();
+let records = JSON.parse(localStorage.getItem("implantRecords")||"[]");
+
+//渲染牙位
+function renderTeeth(){
+  for(let q in quadData){
+    const wrap = document.getElementById(q);
+    wrap.innerHTML="";
+    quadData[q].forEach(num=>{
+      const box = document.createElement("div");
+      box.className="tooth-box";
+      const t = document.createElement("div");
+      t.className="tooth";
+      t.dataset.code = num;
+      t.textContent = num;
+      if(selectedTeeth.has(num)) t.classList.add("selected");
+      t.onclick = ()=>{
+        if(selectedTeeth.has(num)) selectedTeeth.delete(num);
+        else selectedTeeth.add(num);
+        renderTeeth();
+        updateSelTeethText();
+      };
+      box.appendChild(t);
+      wrap.appendChild(box);
+    })
+  }
+  updateSelTeethText();
+}
+function updateSelTeethText(){
+  document.getElementById("selTeethText").textContent = selectedTeeth.size>0 ? Array.from(selectedTeeth).sort().join(","):"无";
+}
+
+//分期按钮
+document.querySelectorAll(".phase-btn").forEach(b=>{
+  b.onclick = ()=>{
+    const v = b.dataset.val;
+    if(selectedPhases.has(v)){
+      selectedPhases.delete(v);b.classList.remove("active");
+    }else{
+      selectedPhases.add(v);b.classList.add("active");
+    }
+  }
+})
+
+//统计计算
+function calcStats(){
+  const patientCount = records.length;
+  let toothTotal = 0;
+  let p1=0,p2=0,p3=0,pd=0;
+  records.forEach(r=>{
+    toothTotal += r.teeth.length;
+    if(r.phases.includes("一期")) p1++;
+    if(r.phases.includes("二期")) p2++;
+    if(r.phases.includes("三期")) p3++;
+    if(r.phases.includes("戴牙")) pd++;
+  })
+  return {patientCount,toothTotal,p1,p2,p3,pd};
+}
+function refreshStat(){
+  const s = calcStats();
+  document.getElementById("statPatient").textContent = s.patientCount;
+  document.getElementById("statTooth").textContent = s.toothTotal;
+  document.getElementById("statPhase1").textContent = s.p1;
+  document.getElementById("statPhase2").textContent = s.p2;
+  document.getElementById("statPhase3").textContent = s.p3;
+  document.getElementById("statPhaseDai").textContent = s.pd;
+}
+
+//渲染记录列表
+function renderRecords(){
+  const list = document.getElementById("recordList");
+  list.innerHTML = "";
+  records.forEach((rec,idx)=>{
+    const div = document.createElement("div");
+    div.className="record-item";
+    const phaseTags = rec.phases.map(x=>`<span class="record-tag">${x}</span>`).join(" ");
+    div.innerHTML = `
+      <div>日期：${rec.date||""}</div>
+      <div>姓名：${rec.name||""}</div>
+      <div>植体：${rec.implant||""}</div>
+      <div>分期：${phaseTags}</div>
+      <div>牙位：${rec.teeth.sort().join(",")||"无"}</div>
+      <div>心得：${(rec.experience||"").replace(/\n/g,"<br>")}</div>
+      <div>改进：${(rec.improve||"").replace(/\n/g,"<br>")}</div>
+      <div class="record-del" data-idx="${idx}">🗑 删除本条记录</div>
+    `;
+    list.appendChild(div);
+  })
+  //删除事件
+  document.querySelectorAll(".record-del").forEach(el=>{
+    el.onclick=()=>{
+      const i = Number(el.dataset.idx);
+      if(confirm("确定删除这条病例？")){
+        records.splice(i,1);
+        saveLocal();
+        renderRecords();refreshStat();
+      }
+    }
+  })
+}
+
+function saveLocal(){
+  localStorage.setItem("implantRecords",JSON.stringify(records));
+}
+
+//保存表单
+document.getElementById("btnSave").onclick = function(){
+  const date = document.getElementById("inpDate").value;
+  const name = document.getElementById("inpName").value.trim();
+  const implant = document.getElementById("inpImplant").value.trim();
+  const experience = document.getElementById("inpExperience").value.trim();
+  const improve = document.getElementById("inpImprove").value.trim();
+  const teethArr = Array.from(selectedTeeth);
+  const phasesArr = Array.from(selectedPhases);
+  if(!name){alert("请输入患者姓名");return;}
+  const newRec = {date,name,implant,phases:phasesArr,teeth:teethArr,experience,improve};
+  records.push(newRec);
+  saveLocal();
+  clearForm();
+  renderRecords();refreshStat();
+  alert("病例已保存");
+}
+
+function clearForm(){
+  document.getElementById("inpDate").value="";
+  document.getElementById("inpName").value="";
+  document.getElementById("inpImplant").value="";
+  document.getElementById("inpExperience").value="";
+  document.getElementById("inpImprove").value="";
+  selectedPhases.clear();
+  selectedTeeth.clear();
+  document.querySelectorAll(".phase-btn").forEach(b=>b.classList.remove("active"));
+  renderTeeth();
+}
+document.getElementById("btnClearForm").onclick = clearForm;
+
+//导出CSV
+document.getElementById("btnExportCsv").onclick = function(){
+  let csv = "\uFEFF日期,患者姓名,植体型号,分期,牙位,自我心得,需要改进\n";
+  records.forEach(r=>{
+    const phaseStr = `"${r.phases.join(";")}"`;
+    const toothStr = `"${r.teeth.join(";")}"`;
+    const exp = `"${(r.experience||"").replace(/"/g,'""')}"`;
+    const imp = `"${(r.improve||"").replace(/"/g,'""')}"`;
+    csv += `${r.date||""},"${r.name||""}","${r.implant||""}",${phaseStr},${toothStr},${exp},${imp}\n`;
+  })
+  downloadFile(csv,"种植记录.csv","text/csv;charset=utf‑8");
+}
+
+//导出JSON
+document.getElementById("btnExportJson").onclick = function(){
+  const txt = JSON.stringify(records,null,2);
+  downloadFile(txt,"种植完整备份.json","application/json");
+}
+
+function downloadFile(content,filename,mime){
+  const blob = new Blob([content],{type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+//导入JSON
+document.getElementById("btnImportJson").onclick = function(){
+  document.getElementById("fileInput").click();
+}
+document.getElementById("fileInput").onchange = function(e){
+  const f = e.target.files[0];
+  if(!f)return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      const arr = JSON.parse(ev.target.result);
+      if(!Array.isArray(arr)) throw new Error("格式错误");
+      if(confirm(`将导入${arr.length}条病例，是否追加到现有记录？`)){
+        records = records.concat(arr);
+        saveLocal();
+        renderRecords();refreshStat();
+        alert("导入完成");
+      }
+    }catch(err){
+      alert("导入失败：不是合法备份JSON");
+    }
+  }
+  reader.readAsText(f);
+}
+
+//初始化
+renderTeeth();
+renderRecords();
+refreshStat();
+</script>
+</body>
+</html>
