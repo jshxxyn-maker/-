@@ -12,7 +12,7 @@
     .form-row { margin:12px 0; }
     input, textarea, select { width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:10px; font-size:15px; }
     textarea { min-height:80px; }
-    .btn-group { display:flex; gap:10px; margin-top:16px; }
+    .btn-group { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
     button { padding:10px 16px; border:none; border-radius:10px; font-size:15px; cursor:pointer; }
     .btn-save { background:#0066cc; color:white; }
     .btn-clear { background:#eeeeee; color:#222; }
@@ -44,7 +44,7 @@
       </select>
     </div>
     <div class="form-row">
-      <input id="inpTeeth" placeholder="牙位，逗号隔开（如 11,15,23,25）">
+      <input id="inpTeeth" placeholder="牙位，支持英文/中文逗号、顿号、空格（如 11，15、23 25）">
     </div>
     <div class="form-row">
       <textarea id="inpGood" placeholder="本次操作做得好的技术细节"></textarea>
@@ -121,17 +121,31 @@
   function saveList(arr){
     localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
   }
+  function getTodayStr(){
+    return new Date().toISOString().split("T")[0];
+  }
+
+  // 重点：兼容各种分隔符
+  function parseTeeth(str){
+    return String(str)
+      .replaceAll("，",",")
+      .replaceAll("、",",")
+      .replaceAll(" "," ,")
+      .split(",")
+      .map(x=>x.trim())
+      .filter(x=>x!=='');
+  }
 
   function saveCase(){
     const name = document.getElementById("inpName").value.trim();
     const implant = document.getElementById("inpImplant").value.trim();
     const stage = document.getElementById("inpStage").value;
-    const teethStr = document.getElementById("inpTeeth").value.trim();
+    const teethStr = document.getElementById("inpTeeth").value;
     const good = document.getElementById("inpGood").value.trim();
     const improve = document.getElementById("inpImprove").value.trim();
-    const teethArr = teethStr.split(",").map(x=>x.trim()).filter(x=>x!=='');
+    const teethArr = parseTeeth(teethStr);
     const caseData = {
-      date: new Date().toISOString().split("T")[0],
+      date: getTodayStr(),
       name, implant, stage, teeth:teethArr, good, improve
     };
     let list = loadList();
@@ -164,7 +178,7 @@
       "戴牙":{case:0,tooth:0}
     };
     list.forEach(it=>{
-      const cnt = it.teeth.length;
+      const cnt = Array.isArray(it.teeth) ? it.teeth.length : 0;
       stat[it.stage].case++;
       stat[it.stage].tooth += cnt;
       stat.totalTooth += cnt;
@@ -188,14 +202,16 @@
 
     let html = "";
     list.forEach((it,idx)=>{
+      const showDate = it.date || "无记录日期";
+      const toothArr = Array.isArray(it.teeth) ? it.teeth : [];
       html += `<div class="item-record">
-        <div>日期：${it.date}</div>
-        <div>姓名：${escapeHtml(it.name)}</div>
-        <div>植体：${escapeHtml(it.implant)}</div>
-        <div>分期：${it.stage}</div>
-        <div>牙位：${escapeHtml(it.teeth.join(", "))}</div>
-        <div>心得：${escapeHtml(it.good)}</div>
-        <div>改进：${escapeHtml(it.improve)}</div>
+        <div>日期：${showDate}</div>
+        <div>姓名：${escapeHtml(it.name||"")}</div>
+        <div>植体：${escapeHtml(it.implant||"")}</div>
+        <div>分期：${it.stage||""}</div>
+        <div>牙位：${escapeHtml(toothArr.join(", "))}</div>
+        <div>心得：${escapeHtml(it.good||"")}</div>
+        <div>改进：${escapeHtml(it.improve||"")}</div>
         <button class="del-btn" onclick="delItem(${idx})">删除本条记录</button>
       </div>`;
     })
@@ -220,6 +236,10 @@
         const txt = ev.target.result;
         const data = JSON.parse(txt);
         if(!Array.isArray(data)) throw new Error("不是病例数组");
+        data.forEach(item=>{
+          if(!item.date) item.date = getTodayStr();
+          if(!Array.isArray(item.teeth)) item.teeth=[];
+        })
         saveList(data); renderAll();
         alert("✅导入成功！");
       }catch(err){
@@ -232,8 +252,8 @@
     const list = loadList();
     let head = "日期,姓名,植体,分期,牙位,心得,改进\n";
     let rows = list.map(it=>{
-      const t = `"${it.teeth.join(";")}"`;
-      return [it.date, it.name, it.implant, it.stage, t, it.good, it.improve].map(x=>`"${String(x).replaceAll('"','""')}"`).join(",");
+      const t = `"${(Array.isArray(it.teeth)?it.teeth:[]).join(";")}"`;
+      return [it.date||"", it.name||"", it.implant||"", it.stage||"", t, it.good||"", it.improve||""].map(x=>`"${String(x).replaceAll('"','""')}"`).join(",");
     }).join("\n");
     const blob = new Blob([head+rows], {type:"text/csv;charset=utf-8"});
     const url = URL.createObjectURL(blob);
